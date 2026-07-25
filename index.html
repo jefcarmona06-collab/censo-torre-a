@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Residencias DAN Torre A - Censo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .donut-chart { transform: rotate(-90deg); }
+        .donut-segment { transition: stroke-dasharray 0.8s ease-in-out; }
+        .tab-active { border-bottom: 3px solid #4f46e5; color: #4338ca; font-weight: 900; background-color: #eef2ff; }
+        
+        /* Ocultar elementos según selección del formulario */
+        .hidden-form-element { display: none; }
+    </style>
+</head>
+<body class="text-slate-900 min-h-screen relative pb-20">
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center">
+        <div class="bg-white p-6 rounded-2xl shadow-xl flex flex-col items-center">
+            <i class="fas fa-circle-notch fa-spin text-4xl text-indigo-600 mb-4"></i>
+            <p class="text-sm font-bold text-slate-700 uppercase tracking-widest" id="loadingText">Sincronizando con la Nube...</p>
+        </div>
+    </div>
+
+    <!-- Área Principal -->
+    <div class="max-w-4xl mx-auto p-4 md:p-6">
+        
+        <!-- Encabezado -->
+        <header class="flex flex-col md:flex-row md:justify-between items-center md:items-start gap-4 mb-6 border-b-2 border-slate-200 pb-4">
+            <div class="flex items-center gap-4">
+                <div class="w-16 h-16 shrink-0 bg-indigo-50 rounded-xl p-3 border-2 border-indigo-200 flex items-center justify-center text-indigo-600">
+                    <i class="fas fa-users text-3xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-black tracking-tight text-slate-800 leading-none">RESIDENCIAS DAN TORRE A</h1>
+                    <p class="text-indigo-600 text-xs font-black uppercase tracking-[0.2em] mt-1">Censo Demográfico</p>
+                </div>
+            </div>
+            <div class="flex gap-2 w-full md:w-auto">
+                <button onclick="borrarDatos()" class="flex-1 md:flex-none bg-red-50 text-red-700 border border-red-200 px-4 py-2 rounded-lg text-xs font-bold hover:bg-red-100 shadow-sm transition-all" title="Borrar todo">
+                    <i class="fas fa-trash-alt mr-2"></i>Reiniciar
+                </button>
+            </div>
+        </header>
+
+        <!-- Navegación de 3 Pestañas -->
+        <div class="flex border-b border-slate-200 mb-6 bg-white rounded-t-xl overflow-hidden shadow-sm">
+            <button onclick="switchTab('global')" id="tab-global" class="flex-1 py-3 text-[10px] md:text-xs uppercase tracking-widest tab-active">Edificio</button>
+            <button onclick="switchTab('censo')" id="tab-censo" class="flex-1 py-3 text-[10px] md:text-xs uppercase tracking-widest text-slate-500 font-bold hover:bg-slate-50 border-l border-slate-100">Censo</button>
+            <button onclick="switchTab('resumen')" id="tab-resumen" class="flex-1 py-3 text-[10px] md:text-xs uppercase tracking-widest text-slate-500 font-bold hover:bg-slate-50 border-l border-slate-100">Resumen</button>
+        </div>
+
+        <!-- Dashboard Central (Progreso General) -->
+        <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm mb-6">
+            <div class="flex flex-col md:flex-row items-center gap-8">
+                <!-- Gráfica -->
+                <div class="relative w-40 h-40 shrink-0">
+                    <svg viewBox="0 0 36 36" class="donut-chart w-full h-full">
+                        <circle cx="18" cy="18" r="15.915" fill="transparent" stroke="#f1f5f9" stroke-width="4.5"></circle>
+                        <circle id="donutCircle" cx="18" cy="18" r="15.915" fill="transparent" stroke="#4f46e5" stroke-width="4.5" stroke-dasharray="0 100" class="donut-segment"></circle>
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <span id="percentLabel" class="text-3xl font-black text-slate-800">0%</span>
+                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-tighter text-center leading-tight mt-1">Avance<br>Censo</span>
+                    </div>
+                </div>
+
+                <!-- Métricas -->
+                <div class="flex-grow w-full text-center md:text-left">
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
+                        <div>
+                            <p class="text-[10px] font-black text-slate-400 uppercase mb-1">Aptos Completados</p>
+                            <h2 id="aptosCompletados" class="text-3xl font-black text-indigo-600 leading-none">0 <span class="text-sm text-slate-400 font-bold">/ 73</span></h2>
+                        </div>
+                        <div>
+                            <p class="text-[10px] font-black text-slate-400 uppercase mb-1">Total Personas</p>
+                            <h2 id="totalPersonasGlobal" class="text-3xl font-black text-slate-800 leading-none">0</h2>
+                        </div>
+                        <div class="col-span-2 md:col-span-1">
+                            <p class="text-[10px] font-black text-slate-400 uppercase mb-1">Total Mascotas</p>
+                            <h2 id="totalMascotasGlobal" class="text-3xl font-black text-slate-800 leading-none">0</h2>
+                        </div>
+                    </div>
+                    <div class="h-3 w-full bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                        <div id="progressBar" class="h-full bg-indigo-500 transition-all duration-1000 shadow-lg" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VISTA 1: GLOBAL (Edificio) -->
+        <div id="view-global" class="block">
+            <div id="buildingGraphicContainer" class="mb-6"></div>
+        </div>
+
+        <!-- VISTA 2: CENSO (Detalle y Formulario) -->
+        <div id="view-censo" class="hidden">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-6">
+                
+                <!-- Selector de Apartamento y Estado -->
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 pb-6 border-b border-slate-100">
+                    <div class="flex items-center gap-3 w-full md:w-auto">
+                        <div class="w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                            <i class="fas fa-door-open"></i>
+                        </div>
+                        <div class="w-full">
+                            <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Seleccionar Apartamento</label>
+                            <select id="selectApto" onchange="seleccionarApto()" class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-sm font-bold rounded-lg px-3 py-2 focus:outline-none focus:border-indigo-500">
+                                <!-- Llenado por JS -->
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-3 bg-slate-50 px-4 py-2 rounded-xl border border-slate-200 w-full md:w-auto justify-between">
+                        <div>
+                            <p class="text-[10px] font-black text-slate-400 uppercase">Estado del Censo</p>
+                            <p id="lblEstadoApto" class="text-sm font-bold text-slate-700">Pendiente</p>
+                        </div>
+                        <button id="btnToggleCompletado" onclick="toggleCompletadoApto()" class="bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-md hover:bg-indigo-700 transition-colors">
+                            <i class="fas fa-check mr-1"></i> Marcar Completo
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Formulario Agregar Miembro -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 mb-6">
+                    <h3 class="text-xs font-black text-slate-700 uppercase mb-4 border-b border-slate-200 pb-2"><i class="fas fa-plus-circle text-indigo-500 mr-2"></i>Registrar Nuevo Miembro</h3>
+                    
+                    <form id="formMiembro" onsubmit="agregarMiembro(event)">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Tipo -->
+                            <div>
+                                <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tipo de Miembro</label>
+                                <select id="formTipo" onchange="toggleFormFields()" class="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-lg px-3 py-2" required>
+                                    <option value="Persona">Persona</option>
+                                    <option value="Mascota">Mascota</option>
+                                </select>
+                            </div>
+
+                            <!-- Género (Personas) -->
+                            <div class="field-persona">
+                                <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Género</label>
+                                <select id="formGenero" class="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-lg px-3 py-2">
+                                    <option value="F">Femenino</option>
+                                    <option value="M">Masculino</option>
+                                </select>
+                            </div>
+
+                            <!-- Edad (Personas) -->
+                            <div class="field-persona">
+                                <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Edad</label>
+                                <input type="number" id="formEdad" min="0" max="120" class="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-lg px-3 py-2" placeholder="Ej: 35">
+                            </div>
+
+                            <!-- Tipo de Mascota -->
+                            <div class="field-mascota hidden-form-element">
+                                <label class="text-[10px] font-black text-slate-500 uppercase block mb-1">Tipo de Animal</label>
+                                <select id="formTipoMascota" class="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-lg px-3 py-2">
+                                    <option value="Perro">Perro</option>
+                                    <option value="Gato">Gato</option>
+                                    <option value="Otro">Otro</option>
+                                </select>
+                            </div>
+                            
+                            <!-- Discapacidad (Personas) -->
+                            <div class="field-persona col-span-1 md:col-span-2 mt-2">
+                                <label class="flex items-center gap-2 cursor-pointer w-max">
+                                    <input type="checkbox" id="formDiscapacidad" onchange="toggleDiscapacidad()" class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500">
+                                    <span class="text-xs font-bold text-slate-700">¿Posee alguna discapacidad?</span>
+                                </label>
+                                <div id="containerDetalleDiscapacidad" class="hidden-form-element mt-2">
+                                    <input type="text" id="formDetalleDiscapacidad" class="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-lg px-3 py-2" placeholder="Especifique la discapacidad (Opcional)">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 text-right">
+                            <button type="submit" class="bg-indigo-100 text-indigo-700 px-6 py-2 rounded-lg text-sm font-bold shadow-sm hover:bg-indigo-200 transition-colors border border-indigo-200">
+                                <i class="fas fa-plus mr-1"></i> Agregar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Lista de Miembros del Apartamento -->
+                <div>
+                    <h3 class="text-xs font-black text-slate-700 uppercase mb-3 flex justify-between items-end">
+                        <span>Miembros Registrados (<span id="countMiembrosApto">0</span>)</span>
+                    </h3>
+                    <div id="listaMiembros" class="space-y-2">
+                        <!-- Llenado por JS -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- VISTA 3: RESUMEN / REPORTES -->
+        <div id="view-resumen" class="hidden">
+            <!-- KPIs Generales -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm text-center">
+                    <i class="fas fa-restroom text-2xl text-blue-500 mb-2"></i>
+                    <h4 class="text-[10px] font-black text-slate-400 uppercase">Personas</h4>
+                    <p id="resTotalPersonas" class="text-3xl font-black text-slate-800">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm text-center">
+                    <i class="fas fa-paw text-2xl text-amber-500 mb-2"></i>
+                    <h4 class="text-[10px] font-black text-slate-400 uppercase">Mascotas</h4>
+                    <p id="resTotalMascotas" class="text-3xl font-black text-slate-800">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm text-center">
+                    <i class="fas fa-wheelchair text-2xl text-emerald-500 mb-2"></i>
+                    <h4 class="text-[10px] font-black text-slate-400 uppercase">Discapacidad</h4>
+                    <p id="resTotalDiscapacidad" class="text-3xl font-black text-slate-800">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm text-center">
+                    <i class="fas fa-door-closed text-2xl text-indigo-500 mb-2"></i>
+                    <h4 class="text-[10px] font-black text-slate-400 uppercase">Aptos Vacíos</h4>
+                    <p id="resAptosVacios" class="text-3xl font-black text-slate-800">0</p>
+                </div>
+            </div>
+
+            <!-- Desglose por Edad y Género -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="text-xs font-black text-slate-700 uppercase mb-4 border-b border-slate-100 pb-2"><i class="fas fa-chart-pie text-indigo-500 mr-2"></i>Personas por Grupo de Edad</h3>
+                    <div class="space-y-3">
+                        <div class="bg-slate-50 px-3 py-2 rounded border border-slate-100">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-sm font-bold text-slate-600">Niños (0-12)</span>
+                                <span id="resNinos" class="text-sm font-black text-indigo-600 bg-indigo-100 px-2 rounded">0</span>
+                            </div>
+                            <div class="flex gap-4">
+                                <span class="text-[10px] font-bold text-pink-600"><i class="fas fa-venus mr-1"></i> <span id="resNinosF">0</span> Femenino</span>
+                                <span class="text-[10px] font-bold text-blue-600"><i class="fas fa-mars mr-1"></i> <span id="resNinosM">0</span> Masculino</span>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 px-3 py-2 rounded border border-slate-100">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-sm font-bold text-slate-600">Adolescentes (13-17)</span>
+                                <span id="resAdolescentes" class="text-sm font-black text-indigo-600 bg-indigo-100 px-2 rounded">0</span>
+                            </div>
+                            <div class="flex gap-4">
+                                <span class="text-[10px] font-bold text-pink-600"><i class="fas fa-venus mr-1"></i> <span id="resAdolescentesF">0</span> Femenino</span>
+                                <span class="text-[10px] font-bold text-blue-600"><i class="fas fa-mars mr-1"></i> <span id="resAdolescentesM">0</span> Masculino</span>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 px-3 py-2 rounded border border-slate-100">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-sm font-bold text-slate-600">Adultos</span>
+                                <span id="resAdultos" class="text-sm font-black text-indigo-600 bg-indigo-100 px-2 rounded">0</span>
+                            </div>
+                            <div class="flex gap-4">
+                                <span class="text-[10px] font-bold text-pink-600"><i class="fas fa-venus mr-1"></i> <span id="resAdultosF">0</span> Femenino</span>
+                                <span class="text-[10px] font-bold text-blue-600"><i class="fas fa-mars mr-1"></i> <span id="resAdultosM">0</span> Masculino</span>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 px-3 py-2 rounded border border-slate-100">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-sm font-bold text-slate-600">Adultos Mayores (F:55+, M:60+)</span>
+                                <span id="resMayores" class="text-sm font-black text-indigo-600 bg-indigo-100 px-2 rounded">0</span>
+                            </div>
+                            <div class="flex gap-4">
+                                <span class="text-[10px] font-bold text-pink-600"><i class="fas fa-venus mr-1"></i> <span id="resMayoresF">0</span> Femenino</span>
+                                <span class="text-[10px] font-bold text-blue-600"><i class="fas fa-mars mr-1"></i> <span id="resMayoresM">0</span> Masculino</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-6">
+                    <!-- Género -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <h3 class="text-xs font-black text-slate-700 uppercase mb-4 border-b border-slate-100 pb-2"><i class="fas fa-venus-mars text-indigo-500 mr-2"></i>Por Género</h3>
+                        <div class="flex gap-4">
+                            <div class="flex-1 bg-pink-50 p-3 rounded-lg border border-pink-100 text-center">
+                                <i class="fas fa-venus text-pink-500 mb-1"></i>
+                                <p class="text-[10px] font-black text-pink-700 uppercase">Femenino</p>
+                                <p id="resFem" class="text-2xl font-black text-pink-800">0</p>
+                            </div>
+                            <div class="flex-1 bg-blue-50 p-3 rounded-lg border border-blue-100 text-center">
+                                <i class="fas fa-mars text-blue-500 mb-1"></i>
+                                <p class="text-[10px] font-black text-blue-700 uppercase">Masculino</p>
+                                <p id="resMasc" class="text-2xl font-black text-blue-800">0</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mascotas -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                        <h3 class="text-xs font-black text-slate-700 uppercase mb-4 border-b border-slate-100 pb-2"><i class="fas fa-dog text-amber-500 mr-2"></i>Tipos de Mascotas</h3>
+                        <div class="flex justify-around">
+                            <div class="text-center">
+                                <p class="text-[10px] font-black text-slate-500 uppercase">Perros</p>
+                                <p id="resPerros" class="text-xl font-black text-slate-800">0</p>
+                            </div>
+                            <div class="text-center">
+                                <p class="text-[10px] font-black text-slate-500 uppercase">Gatos</p>
+                                <p id="resGatos" class="text-xl font-black text-slate-800">0</p>
+                            </div>
+                            <div class="text-center">
+                                <p class="text-[10px] font-black text-slate-500 uppercase">Otros</p>
+                                <p id="resOtrosMas" class="text-xl font-black text-slate-800">0</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const PISOS = 18;
+        const APTOS_POR_PISO = 4;
+        const TOTAL_APTOS = (PISOS * APTOS_POR_PISO) + 1; // +1 de Conserjería (PB)
+        const LOCAL_STORAGE_KEY = 'censoDanTorreA_Data';
+        
+        // REEMPLAZAR ESTA URL CON LA QUE TE DE GOOGLE APPS SCRIPT
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwCxc2uYIrsGh45Su4hbZXcRP-yQX-QJZDFOirEdCcWgNpxRY1SJV3FC3R8V7LNfQ7N/exec'; 
+        
+        let data = {}; 
+        let currentApto = "181";
+
+        function showLoading(show, text = "Sincronizando...") {
+            const overlay = document.getElementById('loadingOverlay');
+            document.getElementById('loadingText').innerText = text;
+            if (show) {
+                overlay.classList.remove('hidden');
+                overlay.classList.add('flex');
+            } else {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+            }
+        }
+
+        async function initData() {
+            showLoading(true, "Descargando Censo...");
+            
+            // 1. Inicializar la estructura base
+            data = {};
+            for (let f = PISOS; f >= 1; f--) {
+                for (let a = 1; a <= APTOS_POR_PISO; a++) {
+                    data[`${f}${a}`] = { completado: false, miembros: [] };
+                }
+            }
+            data['PB'] = { completado: false, miembros: [] };
+
+            // 2. Intentar cargar desde Google Sheets si hay URL
+            if (SCRIPT_URL) {
+                try {
+                    const response = await fetch(SCRIPT_URL);
+                    const cloudData = await response.json();
+                    
+                    if (cloudData && !cloudData.error) {
+                        // Mezclar los datos de la nube con la estructura base
+                        for (let aptoId in cloudData) {
+                            if (data[aptoId]) {
+                                data[aptoId] = cloudData[aptoId];
+                            }
+                        }
+                        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
+                    }
+                } catch (error) {
+                    console.error("Error cargando de la nube:", error);
+                    alert("No se pudo conectar con la nube. Se cargará la última versión local.");
+                    cargarLocal();
+                }
+            } else {
+                cargarLocal();
+            }
+
+            poblarSelectAptos();
+            render();
+            showLoading(false);
+        }
+
+        function cargarLocal() {
+            const savedData = localStorage.getItem(LOCAL_STORAGE_KEY);
+            if (savedData) {
+                const parsed = JSON.parse(savedData);
+                for (let aptoId in parsed) {
+                    if (data[aptoId]) data[aptoId] = parsed[aptoId];
+                }
+            }
+        }
+
+        async function saveDataApto(aptoId) {
+            // Guardar localmente siempre
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
+            
+            // Si hay URL, enviar el apartamento modificado a la nube
+            if (SCRIPT_URL) {
+                showLoading(true, "Guardando en la Nube...");
+                try {
+                    const payload = {
+                        aptoId: aptoId,
+                        completado: data[aptoId].completado,
+                        miembros: data[aptoId].miembros
+                    };
+                    await fetch(SCRIPT_URL, {
+                        method: 'POST',
+                        body: JSON.stringify(payload)
+                    });
+                } catch (error) {
+                    console.error("Error guardando en la nube:", error);
+                    alert("Error al sincronizar con la nube, pero tus datos se guardaron localmente.");
+                } finally {
+                    showLoading(false);
+                }
+            }
+        }
+
+        function borrarDatos() {
+            if(confirm("¿Estás seguro que deseas borrar TODOS los datos del censo? Esto no se puede deshacer.")){
+                localStorage.removeItem(LOCAL_STORAGE_KEY);
+                initData();
+                seleccionarApto('181');
+            }
+        }
+
+        function switchTab(tab) {
+            const tabs = ['global', 'censo', 'resumen'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const view = document.getElementById(`view-${t}`);
+                if (t === tab) {
+                    btn.className = "flex-1 py-3 text-[10px] md:text-xs uppercase tracking-widest tab-active";
+                    view.classList.replace('hidden', 'block');
+                } else {
+                    btn.className = "flex-1 py-3 text-[10px] md:text-xs uppercase tracking-widest text-slate-500 font-bold hover:bg-slate-50 border-l border-r border-slate-100";
+                    view.classList.replace('block', 'hidden');
+                }
+            });
+            if(tab === 'resumen') calcularResumen();
+        }
+
+        function poblarSelectAptos() {
+            const select = document.getElementById('selectApto');
+            select.innerHTML = '';
+            
+            // PB
+            const optPB = document.createElement('option');
+            optPB.value = 'PB';
+            optPB.textContent = 'Planta Baja - Conserjería';
+            select.appendChild(optPB);
+
+            for (let f = PISOS; f >= 1; f--) {
+                const group = document.createElement('optgroup');
+                group.label = `Piso ${f}`;
+                for (let a = 1; a <= APTOS_POR_PISO; a++) {
+                    const opt = document.createElement('option');
+                    opt.value = `${f}${a}`;
+                    opt.textContent = `Apto ${f}${a}`;
+                    group.appendChild(opt);
+                }
+                select.appendChild(group);
+            }
+            select.value = currentApto;
+        }
+
+        function renderBuilding() {
+            const graphicContainer = document.getElementById('buildingGraphicContainer');
+            
+            let buildingHtml = `<div class="max-w-xl mx-auto relative shadow-xl rounded-t-2xl">
+                <!-- Techo del edificio -->
+                <div class="h-6 bg-slate-700 rounded-t-2xl w-full border-b-4 border-slate-800 flex justify-center items-end relative overflow-hidden">
+                    <div class="w-1/3 h-3 bg-slate-500 rounded-t-sm"></div>
+                </div>
+                <div class="flex flex-col border-x-4 border-slate-700 bg-white">
+            `;
+
+            for (let f = PISOS; f >= 1; f--) {
+                let aptosBuildingHtml = '';
+                for(let a=1; a<=APTOS_POR_PISO; a++){
+                    const aptoId = `${f}${a}`;
+                    const aptData = data[aptoId];
+                    const isCompletado = aptData.completado;
+                    const cantidadPersonas = aptData.miembros.filter(m => m.tipo === 'Persona').length;
+                    
+                    let bgC = isCompletado ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-100 border-slate-200';
+                    let txtC = isCompletado ? 'text-emerald-700' : 'text-slate-400';
+                    let badge = cantidadPersonas > 0 ? `<div class="absolute -top-1 -right-1 w-4 h-4 bg-indigo-500 text-white text-[8px] flex items-center justify-center rounded-full font-bold shadow-sm">${cantidadPersonas}</div>` : '';
+
+                    aptosBuildingHtml += `
+                        <div title="Apto ${aptoId}" onclick="irACenso('${aptoId}')" class="relative flex-1 flex flex-col items-center justify-center py-2 rounded-sm border ${bgC} shadow-sm transition-all hover:scale-105 cursor-pointer">
+                            ${badge}
+                            <span class="text-[10px] font-black ${txtC}">${a}</span>
+                            <i class="${isCompletado ? 'fas fa-check-circle text-emerald-500' : 'fas fa-door-closed text-slate-300'} text-[14px] mt-1"></i>
+                        </div>
+                    `;
+                }
+
+                buildingHtml += `
+                    <div class="flex items-stretch border-b border-slate-200 hover:bg-slate-50 transition-colors">
+                        <div class="w-16 shrink-0 bg-slate-100 border-r border-slate-300 flex flex-col items-center justify-center py-2 shadow-inner">
+                            <span class="text-[8px] font-black text-slate-400 leading-tight">PISO</span>
+                            <span class="text-sm font-black text-slate-700 leading-none">${f}</span>
+                        </div>
+                        <div class="flex-grow flex items-center justify-around gap-2 p-2 bg-slate-50/50">
+                            ${aptosBuildingHtml}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Conserjería (PB)
+            const aptDataPB = data['PB'];
+            const isCompletadoPB = aptDataPB.completado;
+            const cantidadPersonasPB = aptDataPB.miembros.filter(m => m.tipo === 'Persona').length;
+            let badgePB = cantidadPersonasPB > 0 ? `<div class="absolute -top-2 -right-2 w-5 h-5 bg-indigo-500 text-white text-[10px] flex items-center justify-center rounded-full font-bold shadow-sm">${cantidadPersonasPB}</div>` : '';
+
+            buildingHtml += `
+                    <div class="flex items-stretch border-t-4 border-slate-700 bg-slate-100">
+                        <div class="w-16 shrink-0 bg-slate-200 border-r border-slate-300 flex flex-col items-center justify-center py-3 shadow-inner">
+                            <span class="text-xs font-black text-slate-700 leading-none">PB</span>
+                        </div>
+                        <div class="flex-grow flex items-center justify-center p-3 relative cursor-pointer hover:bg-slate-200 transition-colors" onclick="irACenso('PB')">
+                            <div class="w-full relative flex items-center justify-center gap-3 p-2 rounded border ${isCompletadoPB ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-white border-slate-300 text-slate-500'}">
+                                ${badgePB}
+                                <i class="fas fa-home text-lg"></i>
+                                <span class="font-black text-sm uppercase tracking-widest">Conserjería</span>
+                                <i class="${isCompletadoPB ? 'fas fa-check-circle text-emerald-500' : ''}"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Base -->
+                <div class="h-4 bg-slate-700 w-full relative">
+                    <div class="absolute -bottom-2 -left-2 -right-2 h-2 bg-slate-800 rounded-b"></div>
+                </div>
+            </div>
+            `;
+            graphicContainer.innerHTML = buildingHtml;
+        }
+
+        function irACenso(aptoId) {
+            document.getElementById('selectApto').value = aptoId;
+            seleccionarApto();
+            switchTab('censo');
+        }
+
+        function render() {
+            // Dashboard Global
+            let completados = 0;
+            let totalP = 0;
+            let totalM = 0;
+
+            Object.values(data).forEach(apt => {
+                if(apt.completado) completados++;
+                apt.miembros.forEach(m => {
+                    if(m.tipo === 'Persona') totalP++;
+                    if(m.tipo === 'Mascota') totalM++;
+                });
+            });
+
+            document.getElementById('aptosCompletados').innerHTML = `${completados} <span class="text-sm text-slate-400 font-bold">/ ${TOTAL_APTOS}</span>`;
+            document.getElementById('totalPersonasGlobal').innerText = totalP;
+            document.getElementById('totalMascotasGlobal').innerText = totalM;
+
+            const porcentaje = ((completados / TOTAL_APTOS) * 100).toFixed(1);
+            document.getElementById('percentLabel').innerText = `${Math.round(porcentaje)}%`;
+            document.getElementById('progressBar').style.width = `${porcentaje}%`;
+            document.getElementById('donutCircle').setAttribute('stroke-dasharray', `${porcentaje} 100`);
+
+            renderBuilding();
+            renderDetalleApto();
+        }
+
+        function seleccionarApto(manualAptoId) {
+            if(manualAptoId) {
+                currentApto = manualAptoId;
+                document.getElementById('selectApto').value = currentApto;
+            } else {
+                currentApto = document.getElementById('selectApto').value;
+            }
+            renderDetalleApto();
+        }
+
+        function renderDetalleApto() {
+            const aptData = data[currentApto];
+            const btnToggle = document.getElementById('btnToggleCompletado');
+            const lblEstado = document.getElementById('lblEstadoApto');
+            const listContainer = document.getElementById('listaMiembros');
+            
+            // Estado
+            if(aptData.completado) {
+                lblEstado.innerText = "Completado";
+                lblEstado.className = "text-sm font-black text-emerald-600";
+                btnToggle.innerHTML = '<i class="fas fa-undo mr-1"></i> Reabrir Censo';
+                btnToggle.className = "bg-slate-200 text-slate-700 px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-slate-300 transition-colors";
+            } else {
+                lblEstado.innerText = "Pendiente";
+                lblEstado.className = "text-sm font-black text-amber-600";
+                btnToggle.innerHTML = '<i class="fas fa-check mr-1"></i> Marcar Completo';
+                btnToggle.className = "bg-emerald-500 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-md hover:bg-emerald-600 transition-colors";
+            }
+
+            // Lista Miembros
+            document.getElementById('countMiembrosApto').innerText = aptData.miembros.length;
+            listContainer.innerHTML = '';
+            
+            if(aptData.miembros.length === 0) {
+                listContainer.innerHTML = '<div class="text-center py-6 bg-slate-50 border border-dashed border-slate-200 rounded-lg text-slate-400 font-bold text-xs">No hay miembros registrados.</div>';
+            } else {
+                aptData.miembros.forEach((m, index) => {
+                    let icon = '';
+                    let details = '';
+                    if(m.tipo === 'Persona') {
+                        icon = m.genero === 'F' ? '<i class="fas fa-female text-pink-500 text-lg"></i>' : '<i class="fas fa-male text-blue-500 text-lg"></i>';
+                        details = `${m.edad} años, ${m.genero === 'F' ? 'Femenino' : 'Masculino'}`;
+                        if(m.discapacidad) details += `<br><span class="text-emerald-600 text-[9px]"><i class="fas fa-wheelchair mr-1"></i>Discapacidad: ${m.detalleDiscapacidad || 'Sí'}</span>`;
+                    } else {
+                        icon = '<i class="fas fa-paw text-amber-500 text-lg"></i>';
+                        details = `Mascota: ${m.tipoMascota}`;
+                    }
+
+                    listContainer.innerHTML += `
+                        <div class="flex justify-between items-center bg-white p-3 rounded-lg border border-slate-100 shadow-sm">
+                            <div class="flex items-center gap-3">
+                                <div class="w-8 flex justify-center">${icon}</div>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800 uppercase leading-tight">${m.tipo}</p>
+                                    <p class="text-[10px] font-bold text-slate-500 leading-tight">${details}</p>
+                                </div>
+                            </div>
+                            <button onclick="eliminarMiembro(${index})" class="text-red-400 hover:text-red-600 p-2" title="Eliminar">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    `;
+                });
+            }
+        }
+
+        function toggleCompletadoApto() {
+            data[currentApto].completado = !data[currentApto].completado;
+            render();
+            saveDataApto(currentApto);
+        }
+
+        // Form Logic
+        function toggleFormFields() {
+            const tipo = document.getElementById('formTipo').value;
+            const personasFields = document.querySelectorAll('.field-persona');
+            const mascotaFields = document.querySelectorAll('.field-mascota');
+            
+            if (tipo === 'Persona') {
+                personasFields.forEach(el => el.classList.remove('hidden-form-element'));
+                mascotaFields.forEach(el => el.classList.add('hidden-form-element'));
+                document.getElementById('formEdad').required = true;
+            } else {
+                personasFields.forEach(el => el.classList.add('hidden-form-element'));
+                mascotaFields.forEach(el => el.classList.remove('hidden-form-element'));
+                document.getElementById('formEdad').required = false;
+            }
+        }
+
+        function toggleDiscapacidad() {
+            const hasDisc = document.getElementById('formDiscapacidad').checked;
+            const container = document.getElementById('containerDetalleDiscapacidad');
+            if (hasDisc) {
+                container.classList.remove('hidden-form-element');
+            } else {
+                container.classList.add('hidden-form-element');
+                document.getElementById('formDetalleDiscapacidad').value = '';
+            }
+        }
+
+        function agregarMiembro(e) {
+            e.preventDefault();
+            const tipo = document.getElementById('formTipo').value;
+            let nuevoMiembro = { id: Date.now(), tipo };
+
+            if(tipo === 'Persona') {
+                const edad = parseInt(document.getElementById('formEdad').value);
+                if(isNaN(edad) || edad < 0) { alert("Por favor ingresa una edad válida."); return; }
+                
+                nuevoMiembro.genero = document.getElementById('formGenero').value;
+                nuevoMiembro.edad = edad;
+                nuevoMiembro.discapacidad = document.getElementById('formDiscapacidad').checked;
+                nuevoMiembro.detalleDiscapacidad = document.getElementById('formDetalleDiscapacidad').value;
+            } else {
+                nuevoMiembro.tipoMascota = document.getElementById('formTipoMascota').value;
+            }
+
+            data[currentApto].miembros.push(nuevoMiembro);
+            render();
+            
+            // Reset form partial
+            document.getElementById('formEdad').value = '';
+            document.getElementById('formDiscapacidad').checked = false;
+            toggleDiscapacidad();
+
+            saveDataApto(currentApto);
+        }
+
+        function eliminarMiembro(index) {
+            if(confirm("¿Eliminar este registro?")) {
+                data[currentApto].miembros.splice(index, 1);
+                render();
+                saveDataApto(currentApto);
+            }
+        }
+
+        // Resumen
+        function calcularResumen() {
+            let res = {
+                personas: 0, mascotas: 0, discapacidad: 0, aptosVacios: 0,
+                ninos: 0, ninosF: 0, ninosM: 0,
+                adolescentes: 0, adolescentesF: 0, adolescentesM: 0,
+                adultos: 0, adultosF: 0, adultosM: 0,
+                mayores: 0, mayoresF: 0, mayoresM: 0,
+                fem: 0, masc: 0, perros: 0, gatos: 0, otrosMas: 0
+            };
+
+            Object.values(data).forEach(apt => {
+                if(apt.miembros.length === 0) res.aptosVacios++;
+                
+                apt.miembros.forEach(m => {
+                    if(m.tipo === 'Persona') {
+                        res.personas++;
+                        if(m.discapacidad) res.discapacidad++;
+                        
+                        if(m.genero === 'F') res.fem++;
+                        else res.masc++;
+
+                        // Agrupación de edad
+                        if(m.edad <= 12) {
+                            res.ninos++;
+                            if (m.genero === 'F') res.ninosF++; else res.ninosM++;
+                        }
+                        else if(m.edad <= 17) {
+                            res.adolescentes++;
+                            if (m.genero === 'F') res.adolescentesF++; else res.adolescentesM++;
+                        }
+                        else {
+                            if(m.genero === 'F') {
+                                if(m.edad >= 55) { res.mayores++; res.mayoresF++; }
+                                else { res.adultos++; res.adultosF++; }
+                            } else {
+                                if(m.edad >= 60) { res.mayores++; res.mayoresM++; }
+                                else { res.adultos++; res.adultosM++; }
+                            }
+                        }
+                    } else if (m.tipo === 'Mascota') {
+                        res.mascotas++;
+                        if(m.tipoMascota === 'Perro') res.perros++;
+                        else if(m.tipoMascota === 'Gato') res.gatos++;
+                        else res.otrosMas++;
+                    }
+                });
+            });
+
+            document.getElementById('resTotalPersonas').innerText = res.personas;
+            document.getElementById('resTotalMascotas').innerText = res.mascotas;
+            document.getElementById('resTotalDiscapacidad').innerText = res.discapacidad;
+            document.getElementById('resAptosVacios').innerText = res.aptosVacios;
+            
+            document.getElementById('resNinos').innerText = res.ninos;
+            document.getElementById('resNinosF').innerText = res.ninosF;
+            document.getElementById('resNinosM').innerText = res.ninosM;
+            
+            document.getElementById('resAdolescentes').innerText = res.adolescentes;
+            document.getElementById('resAdolescentesF').innerText = res.adolescentesF;
+            document.getElementById('resAdolescentesM').innerText = res.adolescentesM;
+            
+            document.getElementById('resAdultos').innerText = res.adultos;
+            document.getElementById('resAdultosF').innerText = res.adultosF;
+            document.getElementById('resAdultosM').innerText = res.adultosM;
+            
+            document.getElementById('resMayores').innerText = res.mayores;
+            document.getElementById('resMayoresF').innerText = res.mayoresF;
+            document.getElementById('resMayoresM').innerText = res.mayoresM;
+
+            document.getElementById('resFem').innerText = res.fem;
+            document.getElementById('resMasc').innerText = res.masc;
+
+            document.getElementById('resPerros').innerText = res.perros;
+            document.getElementById('resGatos').innerText = res.gatos;
+            document.getElementById('resOtrosMas').innerText = res.otrosMas;
+        }
+
+        // Init
+        initData();
+    </script>
+</body>
+</html>

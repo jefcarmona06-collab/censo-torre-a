@@ -103,8 +103,8 @@
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-6">
                 
                 <!-- Selector de Apartamento y Estado -->
-                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 pb-6 border-b border-slate-100">
-                    <div class="flex items-center gap-3 w-full md:w-auto">
+                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6 pb-6 border-b border-slate-100">
+                    <div class="flex items-center gap-3 w-full lg:w-auto">
                         <div class="w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
                             <i class="fas fa-door-open"></i>
                         </div>
@@ -116,14 +116,27 @@
                         </div>
                     </div>
                     
-                    <div class="flex items-center gap-3 bg-slate-50 px-4 py-2 rounded-xl border border-slate-200 w-full md:w-auto justify-between">
-                        <div>
-                            <p class="text-[10px] font-black text-slate-400 uppercase">Estado del Censo</p>
-                            <p id="lblEstadoApto" class="text-sm font-bold text-slate-700">Pendiente</p>
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+                        <!-- Contador Familias -->
+                        <div class="flex items-center gap-3 bg-slate-50 px-4 py-2 rounded-xl border border-slate-200 justify-between sm:justify-start">
+                            <p class="text-[10px] font-black text-slate-400 uppercase">Familias:</p>
+                            <div class="flex items-center gap-2">
+                                <button onclick="cambiarFamilias(-1)" class="w-6 h-6 rounded bg-slate-200 text-slate-600 hover:bg-slate-300 flex items-center justify-center font-bold leading-none shadow-sm transition-colors">-</button>
+                                <span id="lblFamiliasApto" class="text-sm font-black text-indigo-700 w-4 text-center">0</span>
+                                <button onclick="cambiarFamilias(1)" class="w-6 h-6 rounded bg-slate-200 text-slate-600 hover:bg-slate-300 flex items-center justify-center font-bold leading-none shadow-sm transition-colors">+</button>
+                            </div>
                         </div>
-                        <button id="btnToggleCompletado" onclick="toggleCompletadoApto()" class="bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-md hover:bg-indigo-700 transition-colors">
-                            <i class="fas fa-check mr-1"></i> Marcar Completo
-                        </button>
+
+                        <!-- Estado Censo -->
+                        <div class="flex items-center gap-3 bg-slate-50 px-4 py-2 rounded-xl border border-slate-200 justify-between sm:justify-start">
+                            <div>
+                                <p class="text-[10px] font-black text-slate-400 uppercase">Estado</p>
+                                <p id="lblEstadoApto" class="text-sm font-bold text-slate-700">Pendiente</p>
+                            </div>
+                            <button id="btnToggleCompletado" onclick="toggleCompletadoApto()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-[11px] font-bold shadow-md hover:bg-indigo-700 transition-colors whitespace-nowrap">
+                                <i class="fas fa-check mr-1"></i> Completar
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -203,7 +216,12 @@
         <!-- VISTA 3: RESUMEN / REPORTES -->
         <div id="view-resumen" class="hidden">
             <!-- KPIs Generales -->
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm text-center">
+                    <i class="fas fa-home text-2xl text-purple-500 mb-2"></i>
+                    <h4 class="text-[10px] font-black text-slate-400 uppercase">Familias</h4>
+                    <p id="resTotalFamilias" class="text-3xl font-black text-slate-800">0</p>
+                </div>
                 <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm text-center">
                     <i class="fas fa-restroom text-2xl text-blue-500 mb-2"></i>
                     <h4 class="text-[10px] font-black text-slate-400 uppercase">Personas</h4>
@@ -347,10 +365,10 @@
             data = {};
             for (let f = PISOS; f >= 1; f--) {
                 for (let a = 1; a <= APTOS_POR_PISO; a++) {
-                    data[`${f}${a}`] = { completado: false, miembros: [] };
+                    data[`${f}${a}`] = { completado: false, miembros: [], familias: 0 };
                 }
             }
-            data['PB'] = { completado: false, miembros: [] };
+            data['PB'] = { completado: false, miembros: [], familias: 0 };
 
             // 2. Intentar cargar desde Google Sheets si hay URL
             if (SCRIPT_URL) {
@@ -363,6 +381,7 @@
                         for (let aptoId in cloudData) {
                             if (data[aptoId]) {
                                 data[aptoId] = cloudData[aptoId];
+                                if(data[aptoId].familias === undefined) data[aptoId].familias = 0;
                             }
                         }
                         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
@@ -386,7 +405,10 @@
             if (savedData) {
                 const parsed = JSON.parse(savedData);
                 for (let aptoId in parsed) {
-                    if (data[aptoId]) data[aptoId] = parsed[aptoId];
+                    if (data[aptoId]) {
+                        data[aptoId] = parsed[aptoId];
+                        if(data[aptoId].familias === undefined) data[aptoId].familias = 0;
+                    }
                 }
             }
         }
@@ -402,7 +424,8 @@
                     const payload = {
                         aptoId: aptoId,
                         completado: data[aptoId].completado,
-                        miembros: data[aptoId].miembros
+                        miembros: data[aptoId].miembros,
+                        familias: data[aptoId].familias
                     };
                     await fetch(SCRIPT_URL, {
                         method: 'POST',
@@ -589,6 +612,9 @@
             const lblEstado = document.getElementById('lblEstadoApto');
             const listContainer = document.getElementById('listaMiembros');
             
+            // Update Familias counter
+            document.getElementById('lblFamiliasApto').innerText = aptData.familias || 0;
+            
             // Estado
             if(aptData.completado) {
                 lblEstado.innerText = "Completado";
@@ -642,6 +668,16 @@
         function toggleCompletadoApto() {
             data[currentApto].completado = !data[currentApto].completado;
             render();
+            saveDataApto(currentApto);
+        }
+
+        function cambiarFamilias(delta) {
+            if(data[currentApto].familias === undefined) data[currentApto].familias = 0;
+            let newVal = data[currentApto].familias + delta;
+            if(newVal < 0) newVal = 0;
+            if(newVal > 20) newVal = 20; // Límite razonable
+            data[currentApto].familias = newVal;
+            renderDetalleApto();
             saveDataApto(currentApto);
         }
 
@@ -712,7 +748,7 @@
         // Resumen
         function calcularResumen() {
             let res = {
-                personas: 0, mascotas: 0, discapacidad: 0, aptosVacios: 0,
+                personas: 0, mascotas: 0, discapacidad: 0, aptosVacios: 0, familias: 0,
                 ninos: 0, ninosF: 0, ninosM: 0,
                 adolescentes: 0, adolescentesF: 0, adolescentesM: 0,
                 adultos: 0, adultosF: 0, adultosM: 0,
@@ -722,6 +758,7 @@
 
             Object.values(data).forEach(apt => {
                 if(apt.miembros.length === 0) res.aptosVacios++;
+                if(apt.familias) res.familias += apt.familias;
                 
                 apt.miembros.forEach(m => {
                     if(m.tipo === 'Persona') {
@@ -762,6 +799,7 @@
             document.getElementById('resTotalMascotas').innerText = res.mascotas;
             document.getElementById('resTotalDiscapacidad').innerText = res.discapacidad;
             document.getElementById('resAptosVacios').innerText = res.aptosVacios;
+            document.getElementById('resTotalFamilias').innerText = res.familias;
             
             document.getElementById('resNinos').innerText = res.ninos;
             document.getElementById('resNinosF').innerText = res.ninosF;
